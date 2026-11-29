@@ -123,8 +123,10 @@
   try {
     EMOJI = new RegExp('^[\\s\\u00A0]*(?:(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\uFE0E|\\p{Emoji_Modifier}|\\u200D\\p{Extended_Pictographic})*[\\s\\u00A0]*)+', 'u');
   } catch (e) { EMOJI = null; }
-  var STRIP_SEL = 'h1,h2,h3,button,label,summary,th,p.text-center,[role="tab"],option,#main-sidebar span.truncate,.v66-home-focus-btn strong,.v66-home-focus-head b';
+  var STRIP_SEL = 'h1,h2,h3,button,label,summary,th,p.text-center,[role="tab"],#main-sidebar span.truncate,.v66-home-focus-btn strong,.v66-home-focus-head b';
   var SKIP_SEL = '[contenteditable="true"],#chat-messages-container,.study-note-paper,#study-note-paper,iframe,textarea,.ui-tabbar';
+  /* emoji that carry state (locked, done, warning, rank...) are content, not decoration */
+  var KEEP = /[\u{1F512}\u{1F513}\u2705\u274C\u26A0\u2B50\u2605\u2714\u2713\u2717\u{1F947}\u{1F948}\u{1F949}\u{1F534}\u{1F7E2}\u{1F7E1}]/u;
 
   function firstText(el){
     var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
@@ -138,8 +140,9 @@
     if (el.closest(SKIP_SEL)) { return; }
     var t = firstText(el);
     if (!t) { return; }
-    var v = t.nodeValue, nv = v.replace(EMOJI, '');
-    if (nv === v) { return; }
+    var v = t.nodeValue, m = EMOJI.exec(v);
+    if (!m || KEEP.test(m[0])) { return; }
+    var nv = v.slice(m[0].length);
     var rest = el.textContent.replace(v, '').trim();
     if (!nv.trim() && !rest) { return; } /* emoji-only control: keep */
     t.nodeValue = nv;
