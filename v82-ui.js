@@ -170,7 +170,30 @@
     if (!scheduled) { scheduled = true; (window.requestAnimationFrame || setTimeout)(flush); }
   }
 
+  /* ---------- 4) Desktop note editor: keep its header in view ----------
+     Opening a note focuses the body after ~120ms, which scrolls the page past the editor's
+     title bar on desktop. */
+  function patchNoteEditorScroll(){
+    var orig = window.showStudyNoteEditor;
+    if (typeof orig !== 'function' || orig.__uiScroll) { return; }
+    var wrapped = function(){
+      var r = orig.apply(this, arguments);
+      if (window.innerWidth >= 768) {
+        var toTop = function(){
+          var shell = document.getElementById('study-note-editor-shell');
+          if (shell && !shell.classList.contains('note-app-mode')) { window.scrollTo({ top: 0, behavior: 'instant' }); }
+        };
+        /* the focus scroll is animated, so settle after it finishes */
+        setTimeout(toTop, 300); setTimeout(toTop, 750);
+      }
+      return r;
+    };
+    wrapped.__uiScroll = true;
+    window.showStudyNoteEditor = wrapped;
+  }
+
   function boot(){
+    patchNoteEditorScroll();
     ensureSidebar();
     ensureTabbar();
     scan(document.body);
@@ -182,7 +205,7 @@
         }
       }).observe(document.body, { childList: true, subtree: true });
     } catch (e) {}
-    setInterval(function(){ ensureSidebar(); syncTabs(false); }, 600);
+    setInterval(function(){ patchNoteEditorScroll(); ensureSidebar(); syncTabs(false); }, 600);
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot, { once: true }); }
