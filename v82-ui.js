@@ -118,43 +118,81 @@
     }
   }
 
-  /* ---------- 3) Strip decorative leading emoji ---------- */
-  var EMOJI;
+  /* ---------- 3) Remove emoji from the interface ----------
+     Every emoji in UI text, placeholders and tooltips is removed. Ticks, crosses and rating
+     stars become plain text marks so their meaning survives. Left alone: what people wrote
+     (chat, posts, comments, notes, feeds), editable fields, and controls whose only content
+     is an emoji (mood / reaction pickers), which would otherwise turn into empty buttons. */
+  var EMOJI_ALL, EMOJI_ONLY;
   try {
-    EMOJI = new RegExp('^[\\s\\u00A0]*(?:(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\uFE0E|\\p{Emoji_Modifier}|\\u200D\\p{Extended_Pictographic})*[\\s\\u00A0]*)+', 'u');
-  } catch (e) { EMOJI = null; }
-  var STRIP_SEL = 'h1,h2,h3,button,label,summary,th,p.text-center,[role="tab"],#main-sidebar span.truncate,.v66-home-focus-btn strong,.v66-home-focus-head b';
-  var SKIP_SEL = '[contenteditable="true"],#chat-messages-container,.study-note-paper,#study-note-paper,iframe,textarea,.ui-tabbar';
-  /* emoji that carry state (locked, done, warning, rank...) are content, not decoration */
-  var KEEP = /[\u{1F512}\u{1F513}\u2705\u274C\u26A0\u2B50\u2605\u2714\u2713\u2717\u{1F947}\u{1F948}\u{1F949}\u{1F534}\u{1F7E2}\u{1F7E1}]/u;
+    var SEQ = '(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|[#*0-9]\\uFE0F?\\u20E3)(?:\\uFE0F|\\uFE0E|\\p{Emoji_Modifier}|\\u200D(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}))*';
+    EMOJI_ALL = new RegExp(SEQ, 'gu');
+    EMOJI_ONLY = new RegExp('^[\\s\\u00A0]*(?:' + SEQ + '[\\s\\u00A0]*)+$', 'u');
+  } catch (e) { EMOJI_ALL = null; }
+  var MARKS = [
+    [/(?:\u2705|\u2714\uFE0F?|\u2611\uFE0F?)/g, '\u2713'],
+    [/(?:\u274C|\u274E|\u2716\uFE0F?)/g, '\u2717'],
+    [/(?:\u2B50|\u{1F31F}|\u2605\uFE0F?)/gu, '\uE000']      /* rating star, restored in clean() */
+  ];
+  var SKIP_SEL = '[contenteditable="true"],textarea,input,script,style,iframe,svg,.ui-tabbar,' +
+    '#chat-messages-container,#ai-chat-messages-container,#group-chat-box,#detail-modal-content-box,' +
+    '#detail-comments-container,#board-feed,#qa-feed,#feedback-feed,#appeal-feed,#notice-feed,' +
+    '#newsroom-feed,#ff-feed-list,#capsule-list,#study-note-gallery-grid,#study-note-list,' +
+    '#study-note-paper,.study-note-paper,#resources-feed';
+  var CONTROL_SEL = 'button,a,label,option,select,[data-onclick],[role="button"],[role="tab"]';
 
-  function firstText(el){
-    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-    var n;
-    while ((n = w.nextNode())) { if (n.nodeValue && n.nodeValue.trim()) { return n; } }
-    return null;
+  function clean(v){
+    v = v.replace(/(\d)[\s\u00A0]?\u{1FA99}/gu, '$1코인');   /* "+30🪙" -> "+30코인" */
+    v = v.replace(/코인를/g, '코인을').replace(/코인가/g, '코인이').replace(/코인는/g, '코인은').replace(/코인로/g, '코인으로').replace(/코인와/g, '코인과');
+    v = v.replace(/^([\s\u00A0]*)(?:\u2B50|\u{1F31F})\uFE0F?[\s\u00A0]+(?=[^\s\u2B50\u2605\d])/u, '$1');   /* a star used as a label icon */
+    for (var i = 0; i < MARKS.length; i++) { v = v.replace(MARKS[i][0], MARKS[i][1]); }
+    v = v.replace(/\u00A9/g, '\uE001').replace(/\u00AE/g, '\uE002').replace(/\u2122/g, '\uE003');   /* (c) (R) TM are text, not emoji */
+    return v.replace(EMOJI_ALL, '').replace(/\uE000/g, '\u2605').replace(/\uE001/g, '\u00A9').replace(/\uE002/g, '\u00AE').replace(/\uE003/g, '\u2122');
   }
 
-  function strip(el){
-    if (!EMOJI || !el || el.nodeType !== 1) { return; }
-    if (el.closest(SKIP_SEL)) { return; }
-    var t = firstText(el);
-    if (!t) { return; }
-    var v = t.nodeValue, m = EMOJI.exec(v);
-    if (!m || KEEP.test(m[0])) { return; }
-    var nv = v.slice(m[0].length);
-    var rest = el.textContent.replace(v, '').trim();
-    if (!nv.trim() && !rest) { return; } /* emoji-only control: keep */
-    t.nodeValue = nv;
+
+  function stripText(node){
+    var v = node.nodeValue;
+    if (!v || !EMOJI_ALL) { return; }
+    EMOJI_ALL.lastIndex = 0;
+    if (!EMOJI_ALL.test(v)) { return; }
+    var el = node.parentElement;
+    if (!el || (el.closest(SKIP_SEL) && !el.closest('[class*="empty"]'))) { return; }   /* empty states are UI */
+    if (EMOJI_ONLY.test(v)) {
+      var rest = el.textContent.replace(v, '').trim();
+      var control = el.closest(CONTROL_SEL);
+      if (!rest && control && !control.textContent.replace(v, '').trim()) { return; } /* emoji-only control */
+      if (!rest && !el.firstElementChild && !el.closest(CONTROL_SEL)) { el.setAttribute('data-ui-empty', ''); }
+    } else if (el.hasAttribute('data-ui-empty')) { el.removeAttribute('data-ui-empty'); }
+    var opt = el.closest('option');
+    if (opt && !opt.hasAttribute('value')) { opt.setAttribute('value', opt.value); } /* keep option values stable */
+    var nv = clean(v);
+    if (/^\s/.test(v) === false) { nv = nv.replace(/^[\s ]+/, ''); }
+    nv = nv.replace(/ {2,}/g, ' ');
+    if (nv !== v) { node.nodeValue = nv; }
+  }
+
+  function stripAttrs(el){
+    var names = ['placeholder', 'title', 'aria-label', 'data-placeholder'];
+    for (var i = 0; i < names.length; i++) {
+      var a = el.getAttribute(names[i]);
+      if (!a) { continue; }
+      EMOJI_ALL.lastIndex = 0;
+      if (EMOJI_ALL.test(a)) { el.setAttribute(names[i], clean(a).replace(/^[\s ]+/, '').replace(/ {2,}/g, ' ')); }
+    }
   }
 
   function scan(root){
-    if (!root || root.nodeType !== 1) { return; }
-    if (root.matches && root.matches(STRIP_SEL)) { strip(root); }
-    var list = root.querySelectorAll ? root.querySelectorAll(STRIP_SEL) : [];
-    for (var i = 0; i < list.length; i++) { strip(list[i]); }
-    var p = root.parentElement;
-    if (p && p.closest) { var host = p.closest(STRIP_SEL); if (host) { strip(host); } }
+    if (!EMOJI_ALL || !root) { return; }
+    if (root.nodeType === 3) { stripText(root); return; }
+    if (root.nodeType !== 1) { return; }
+    stripAttrs(root);
+    var els = root.querySelectorAll('[placeholder],[title],[aria-label],[data-placeholder]');
+    for (var k = 0; k < els.length; k++) { stripAttrs(els[k]); }
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var n, list = [];
+    while ((n = w.nextNode())) { list.push(n); }
+    for (var i = 0; i < list.length; i++) { stripText(list[i]); }
   }
 
   var queue = [], scheduled = false;
@@ -164,8 +202,7 @@
     for (var i = 0; i < q.length; i++) { scan(q[i]); }
   }
   function enqueue(node){
-    if (node.nodeType === 3) { node = node.parentElement; }
-    if (!node || node.nodeType !== 1) { return; }
+    if (!node || (node.nodeType !== 1 && node.nodeType !== 3)) { return; }
     queue.push(node);
     if (!scheduled) { scheduled = true; (window.requestAnimationFrame || setTimeout)(flush); }
   }
@@ -200,10 +237,12 @@
     try {
       new MutationObserver(function(muts){
         for (var i = 0; i < muts.length; i++) {
-          var added = muts[i].addedNodes;
+          var m = muts[i];
+          if (m.type === 'characterData') { enqueue(m.target); continue; }
+          var added = m.addedNodes;
           for (var j = 0; j < added.length; j++) { enqueue(added[j]); }
         }
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
     setInterval(function(){ patchNoteEditorScroll(); ensureSidebar(); syncTabs(false); }, 600);
   }
