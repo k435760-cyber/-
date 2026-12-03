@@ -41,6 +41,40 @@ jobs:
               digest = base64.b64encode(hashlib.sha256(body.encode('utf-8')).digest()).decode('ascii')
               scripts.append("'sha256-" + digest + "'")
 
+          def js_string(src, start):
+              # decode the JS double-quoted string literal that starts at src[start] == '"'
+              out = []; i = start + 1
+              esc = {'n': '\n', 't': '\t', 'r': '\r', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0'}
+              while i < len(src):
+                  c = src[i]
+                  if c == '"':
+                      return ''.join(out)
+                  if c == '\\':
+                      n = src[i + 1]
+                      if n in esc: out.append(esc[n]); i += 2
+                      elif n == 'u' and src[i + 2] == '{':
+                          j = src.index('}', i); out.append(chr(int(src[i + 3:j], 16))); i = j + 1
+                      elif n == 'u': out.append(chr(int(src[i + 2:i + 6], 16))); i += 6
+                      elif n == 'x': out.append(chr(int(src[i + 2:i + 4], 16))); i += 4
+                      elif n == '\n': i += 2
+                      else: out.append(n); i += 2
+                      continue
+                  out.append(c); i += 1
+              raise SystemExit('unterminated string literal')
+
+          # arcade games run in srcdoc iframes, which inherit this CSP: hash their inline scripts too
+          for name in ('NEON_DRIVE_HTML', 'ICE_PENGUIN_HTML'):
+              decl = 'const ' + name + ' = "'
+              at = text.find(decl)
+              if at < 0:
+                  continue
+              html = js_string(text, at + len(decl) - 1)
+              for m in re.finditer(r'<script\b([^>]*)>(.*?)</script>', html, re.I | re.S):
+                  if re.search(r'\bsrc\s*=', m.group(1), re.I):
+                      continue
+                  digest = base64.b64encode(hashlib.sha256(m.group(2).encode('utf-8')).digest()).decode('ascii')
+                  scripts.append("'sha256-" + digest + "'")
+
           parts = [x.strip() for x in csp.split(';')]
           out = []
           replaced = False
