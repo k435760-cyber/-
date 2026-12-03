@@ -1,0 +1,276 @@
+/* V82 UI — full visual overhaul.
+   Replaces v81-minimal.css. Markup and view logic are untouched; this file and
+   v82-ui.js restyle the shell (sidebar, header, mobile tab bar) and the shared
+   components every view uses. Blue/sky/indigo/violet/purple/cyan/slate/gray
+   Tailwind palettes are remapped to neutral greys in the tailwind.config script. */
+
+@import url("./fonts/pretendard/pretendard.css");
+
+:root{
+  --ui-font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  --ui-bg:#f7f7f5; --ui-surface:#ffffff; --ui-sunken:#f1f1ef; --ui-hover:#ececea;
+  --ui-line:#e6e6e3; --ui-line-strong:#d4d4d0;
+  --ui-ink:#191919; --ui-ink-2:#55554f; --ui-ink-3:#9a9a94;
+  --ui-accent:#191919; --ui-on-accent:#ffffff;
+  --ui-r-lg:12px; --ui-r:8px; --ui-r-sm:6px;
+  --ui-side:248px; --ui-tab:60px;
+}
+.dark{
+  --ui-bg:#0e0e0e; --ui-surface:#161616; --ui-sunken:#1d1d1d; --ui-hover:#232323;
+  --ui-line:#262626; --ui-line-strong:#363636;
+  --ui-ink:#ededec; --ui-ink-2:#a3a39e; --ui-ink-3:#6b6b66;
+  --ui-accent:#ededec; --ui-on-accent:#111111;
+}
+
+/* ---------- Base ---------- */
+html,body{background:var(--ui-bg)!important}
+body,button,input,select,textarea{font-family:var(--ui-font)!important}
+body{color:var(--ui-ink);font-size:14px;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;font-feature-settings:"ss06","tnum" 0}
+::selection{background:var(--ui-ink);color:var(--ui-bg)}
+:focus-visible{outline:2px solid var(--ui-ink)!important;outline-offset:2px}
+.aurora-bg,.aurora-blob{display:none!important}
+
+/* ---------- Flatten: no glass, glow, gradient ---------- */
+[class*="backdrop-blur"]{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.shadow-2xs,.shadow-xs,.shadow-sm,.shadow,.shadow-md,.shadow-lg,.shadow-xl,
+[class*="shadow-["],[class*="shadow-blue"],[class*="shadow-sky"],[class*="shadow-indigo"],
+[class*="shadow-emerald"],[class*="shadow-rose"],[class*="shadow-amber"],[class*="shadow-pink"]{box-shadow:none!important}
+.shadow-2xl{box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.12)!important}
+[class*="bg-gradient-to"]{background-image:none!important;background-color:var(--ui-accent)!important;color:var(--ui-on-accent)!important}
+.bg-clip-text,.bg-clip-text[class*="bg-gradient-to"]{background:none!important;background-color:transparent!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important;color:var(--ui-ink)!important}
+.animate-pulse,.animate-bounce,.animate-ping,.animate-spin-slow{animation:none!important}
+
+/* ---------- Shape & type scale ---------- */
+.rounded-3xl{border-radius:var(--ui-r-lg)!important}
+.rounded-2xl{border-radius:10px!important}
+.rounded-xl{border-radius:var(--ui-r)!important}
+.font-black{font-weight:700!important}
+.font-extrabold{font-weight:650!important}
+.tracking-widest,.tracking-wider{letter-spacing:.02em!important}
+.uppercase{text-transform:none!important}
+#main-screen h1{font-size:22px!important;line-height:1.3!important;font-weight:700!important;letter-spacing:-.025em!important}
+#main-screen h2{letter-spacing:-.02em}
+#main-screen h3{letter-spacing:-.015em}
+
+/* ---------- Surfaces ---------- */
+main [class*="bg-white/"],#main-sidebar [class*="bg-white/"],footer [class*="bg-white/"],
+.fixed [class*="bg-white/9"]{background-color:var(--ui-surface)!important}
+.dark main [class*="dark:bg-slate-900"],.dark .fixed [class*="dark:bg-slate-900"]{background-color:var(--ui-surface)!important}
+main [class*="border-white"],footer [class*="border-white"],.fixed [class*="border-white"]{border-color:var(--ui-line)!important}
+main .rounded-3xl.border,main .rounded-2xl.border{border-color:var(--ui-line)!important}
+main .cursor-pointer.rounded-3xl{transition:border-color .12s ease,background-color .12s ease}
+main .cursor-pointer.rounded-3xl:hover{border-color:var(--ui-line-strong)!important;background-color:var(--ui-surface)!important}
+main .cursor-pointer.rounded-3xl:active{transform:none}
+.bg-slate-900\/40,.bg-black\/50,.bg-black\/40,.bg-black\/60{background-color:rgba(10,10,10,.42)!important}
+
+/* ---------- Buttons ---------- */
+/* Loud filled buttons (green/teal/pink/amber/orange...) become one neutral primary. Red stays for destructive. */
+button:is([class~="bg-emerald-500"],[class~="bg-emerald-600"],[class~="bg-emerald-700"],[class~="bg-green-500"],[class~="bg-green-600"],[class~="bg-green-700"],[class~="bg-teal-500"],[class~="bg-teal-600"],[class~="bg-teal-700"],[class~="bg-rose-500"],[class~="bg-rose-600"],[class~="bg-rose-700"],[class~="bg-pink-500"],[class~="bg-pink-600"],[class~="bg-pink-700"],[class~="bg-fuchsia-500"],[class~="bg-fuchsia-600"],[class~="bg-fuchsia-700"],[class~="bg-amber-500"],[class~="bg-amber-600"],[class~="bg-amber-700"],[class~="bg-orange-500"],[class~="bg-orange-600"],[class~="bg-orange-700"],[class~="bg-yellow-500"],[class~="bg-yellow-600"],[class~="bg-yellow-700"],[class~="bg-lime-500"],[class~="bg-lime-600"],[class~="bg-lime-700"]){
+  background-color:var(--ui-accent)!important;color:var(--ui-on-accent)!important;border-color:transparent!important}
+main button.text-white,.fixed button.text-white{font-weight:600!important}
+main button,.fixed button{transition:background-color .12s ease,color .12s ease,border-color .12s ease,opacity .12s ease}
+main button:not([disabled]):active{transform:none!important}
+.ripple-btn .ripple,.ripple{display:none!important}
+
+/* ---------- Inputs ---------- */
+main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),main select,main textarea,
+.fixed input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.fixed select,.fixed textarea{
+  border-radius:var(--ui-r)!important;border-color:var(--ui-line)!important;background-color:var(--ui-surface)!important}
+main input:focus,main select:focus,main textarea:focus,.fixed input:focus,.fixed select:focus,.fixed textarea:focus{
+  border-color:var(--ui-ink-3)!important;box-shadow:none!important;--tw-ring-shadow:0 0 0 0 transparent!important}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--ui-ink)}
+
+/* ---------- Page header: no box, just title ---------- */
+#main-screen > section[id^="view-"]:not(#view-notes) > div:first-child:has(> h1,> h2,> div > h1,> div > h2,> div > div > h1,> div > div > h2):not(:has(input,textarea,select,canvas,table,video,iframe,img)){
+  background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;
+  padding:4px 2px 14px!important;color:var(--ui-ink)!important}
+#main-screen > section[id^="view-"]:not(#view-notes) > div:first-child:has(> h1,> h2,> div > h1,> div > h2,> div > div > h1,> div > div > h2):not(:has(input,textarea,select,canvas,table,video,iframe,img)) p{color:var(--ui-ink-3)!important;font-size:13px!important}
+.v2-head{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:2px!important;padding-right:2px!important}
+.v2-head h1{color:var(--ui-ink)!important}
+.v2-head p{color:var(--ui-ink-3)!important}
+[data-ui-empty]{display:none!important}
+
+/* ---------- Home ---------- */
+#view-home > div:first-child{padding:8px 2px 6px!important}
+#view-home > div:first-child h1{font-size:26px!important}
+#view-home > .grid > div{padding:18px!important}
+#view-home > .grid > div > div:first-child{color:var(--ui-ink-3)!important}
+#view-home > .grid > div > div:first-child span{font-weight:600!important;font-size:12px!important}
+#view-home > .grid > div p{color:var(--ui-ink-3)!important}
+#v66-home-focus{background:var(--ui-surface)!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-r-lg)!important;padding:16px!important}
+.v66-home-focus-head span{color:var(--ui-ink-3)!important;font-weight:500!important}
+.v66-home-focus-btn{background:var(--ui-sunken)!important;border:0!important;border-radius:var(--ui-r)!important}
+.v66-home-focus-btn:hover{background:var(--ui-hover)!important}
+.v66-home-focus-btn small{color:var(--ui-ink-3)!important}
+
+/* ---------- Header ---------- */
+header.sticky{background:var(--ui-bg)!important;border-bottom:1px solid var(--ui-line)!important}
+header.sticky > div{height:56px!important}
+header.sticky #sidebar-toggle-btn{background:transparent!important;border:0!important}
+header.sticky .rounded-2xl.p-\[1\.5px\]{background:transparent!important;padding:0!important}
+header.sticky .rounded-2xl.p-\[1\.5px\] > div{background:var(--ui-ink)!important;border-radius:8px!important}
+header.sticky .rounded-2xl.p-\[1\.5px\] > div i,header.sticky .rounded-2xl.p-\[1\.5px\] > div svg{color:var(--ui-bg)!important}
+header.sticky .bg-clip-text{font-weight:700!important;letter-spacing:-.02em}
+#user-avatar{background:var(--ui-ink)!important;color:var(--ui-bg)!important;border-radius:999px!important;box-shadow:none!important;--tw-ring-color:transparent!important}
+
+/* ---------- Footer ---------- */
+html body > footer > div[class]{background:transparent!important;border:0!important;border-top:1px solid var(--ui-line)!important;border-radius:0!important;padding:14px 2px!important;color:var(--ui-ink-3)!important}
+body > footer button{color:var(--ui-ink-3)!important;text-decoration:none!important;font-weight:500!important}
+body > footer button[data-onclick^="openChangelog"]{background:var(--ui-sunken)!important;color:var(--ui-ink-2)!important}
+
+/* ---------- Sidebar (both layouts) ---------- */
+#main-sidebar{background:var(--ui-surface)!important}
+#main-sidebar #nw300-nav-root{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:4px 10px 12px!important}
+#main-sidebar #nw300-nav-root > div:first-child:not(#nw300-nav-body){display:none!important}
+#main-sidebar #nw300-nav-q{height:34px;padding-top:0!important;padding-bottom:0!important;border-radius:var(--ui-r)!important;background:var(--ui-sunken)!important;border-color:transparent!important;font-weight:500!important;font-size:13px!important;color:var(--ui-ink)!important}
+#main-sidebar #nw300-nav-q:focus{background:var(--ui-surface)!important;border-color:var(--ui-line-strong)!important;box-shadow:none!important}
+#main-sidebar #nw300-nav-tree nav{display:flex!important;flex-direction:column;gap:1px!important}
+#main-sidebar #nw300-nav-tree nav > div > button{padding:7px 8px!important;border-radius:var(--ui-r-sm)!important;color:var(--ui-ink-2)!important;font-size:13px!important;font-weight:600!important}
+#main-sidebar #nw300-nav-tree nav > div > button:hover{background:var(--ui-sunken)!important;color:var(--ui-ink)!important}
+#main-sidebar #nw300-nav-tree nav > div > button .text-\[10px\]{display:none!important}
+#main-sidebar #nw300-nav-tree nav > div > button svg{width:16px;height:16px;stroke-width:1.75}
+#main-sidebar #nw300-nav-tree [id^="nw300-group-"]{margin:2px 0 6px 16px!important;padding-left:8px!important;border-left:1px solid var(--ui-line)!important}
+#main-sidebar [id^="nav-"]{padding:6px 8px!important;border-radius:var(--ui-r-sm)!important;font-size:13px!important;font-weight:500!important;color:var(--ui-ink-2)!important;background:transparent!important;box-shadow:none!important}
+#main-sidebar [id^="nav-"]:hover{background:var(--ui-sunken)!important;color:var(--ui-ink)!important}
+#main-sidebar [id^="nav-"][class*="bg-gradient-to"]{background:var(--ui-hover)!important;color:var(--ui-ink)!important;font-weight:650!important}
+#main-sidebar [id^="nav-"] svg{width:15px;height:15px;stroke-width:1.75}
+#main-sidebar [data-onclick^="nw300TogglePin"]{display:none!important}
+#main-sidebar #nw300-nav-results p{color:var(--ui-ink-3)!important}
+
+.ui-brand{display:flex;align-items:center;gap:10px;padding:16px 18px 12px;cursor:pointer;user-select:none}
+.ui-brand-mark{width:26px;height:26px;border-radius:7px;background:var(--ui-ink);color:var(--ui-bg);display:grid;place-items:center;flex:0 0 auto}
+.ui-brand-mark svg{width:15px;height:15px}
+.ui-brand-name{font-weight:700;font-size:15px;letter-spacing:-.02em;color:var(--ui-ink)}
+.ui-user{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--ui-line)}
+.ui-user-av{width:30px;height:30px;border-radius:999px;background:var(--ui-ink);color:var(--ui-bg);display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto;cursor:pointer}
+.ui-user-name{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--ui-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ui-user-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:var(--ui-r-sm);color:var(--ui-ink-3)}
+.ui-user-btn:hover{background:var(--ui-sunken);color:var(--ui-ink)}
+.ui-user-btn svg{width:16px;height:16px}
+
+/* ---------- Desktop: fixed full-height sidebar, no top header ---------- */
+@media (min-width:768px){
+  html body aside#main-sidebar{
+    position:fixed!important;top:0!important;left:0!important;bottom:0!important;
+    width:var(--ui-side)!important;height:100dvh!important;max-height:none!important;
+    margin:0!important;padding:0!important;gap:0!important;flex-direction:column!important;
+    border-right:1px solid var(--ui-line)!important;border-radius:0!important;
+    overflow-y:auto!important;overscroll-behavior:contain;z-index:40!important;align-self:auto!important}
+  html:not(.nw-logged-out) body:not(.study-note-app-open):not(.study-note-section-open){padding-left:var(--ui-side)!important}
+  html:not(.nw-logged-out) body > .relative.z-10 > header.sticky{display:none!important}
+  html:not(.nw-logged-out) body > .relative.z-10 > .flex-1.max-w-7xl{max-width:1080px!important;padding-top:28px!important}
+  #sidebar-toggle-btn{display:none!important}
+  .ui-tabbar{display:none!important}
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width:767px){
+  header.sticky > div{height:52px!important}
+  header.sticky .bg-clip-text{font-size:15px!important}
+  /* drawer */
+  #main-sidebar.fixed{top:0!important;bottom:0!important;height:100dvh!important;max-height:none!important;width:min(84vw,300px)!important;
+    padding:0!important;border-radius:0!important;border-right:1px solid var(--ui-line)!important;z-index:60!important;
+    flex-direction:column!important;overflow-y:auto!important}
+  #sidebar-overlay{background:rgba(10,10,10,.35)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;z-index:55!important}
+  /* bottom tab bar */
+  /* body gets an inline padding-bottom:0!important from older scripts, so the footer reserves the tab bar space */
+  html:not(.nw-logged-out) body:not(.study-note-app-open):not(.study-note-section-open) > footer{padding-bottom:calc(var(--ui-tab) + env(safe-area-inset-bottom) + 8px)!important}
+  html.nw-logged-out .ui-tabbar,body.study-note-app-open .ui-tabbar,body.study-note-section-open .ui-tabbar,
+  html.nw-chat-active .ui-tabbar,html.arcade-fullscreen-lock .ui-tabbar,body.ui-no-tabbar .ui-tabbar{display:none!important}
+}
+.ui-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;height:calc(var(--ui-tab) + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);background:var(--ui-surface);border-top:1px solid var(--ui-line)}
+.ui-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ui-ink-3);font-size:10.5px;font-weight:600;background:none;border:0;-webkit-tap-highlight-color:transparent}
+.ui-tab svg{width:21px;height:21px;stroke-width:1.75}
+.ui-tab[aria-current="page"]{color:var(--ui-ink)}
+.ui-tab[aria-current="page"] svg{stroke-width:2.2}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* home hero decoration */
+#view-home > div:first-child .w-12.h-12{display:none!important}
+
+/* auth screen: compact centered card (v74 forces sections to width:100%) */
+#main-screen > #view-auth-form:not(.hidden),#main-screen > #view-age-select:not(.hidden){max-width:420px!important;margin-left:auto!important;margin-right:auto!important}
+#view-auth-form > div,#view-age-select > div{padding:28px!important}
+/* header clock pill: noise */
+header.sticky .md\:flex:has(#live-clock-text){display:none!important}
+
+/* ---------- Notes section ----------
+   The original note-mode rules target `.relative.z-10.flex.flex-col.min-h-screen`, a class
+   the wrapper no longer has, so the header kept its z-10 stacking context and the menu
+   button sat underneath the full-screen notes view (no way out of notes on phones).
+   Same rules, current wrapper. */
+body.study-note-section-open > .relative.z-10 > header{display:block!important;position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;min-height:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;pointer-events:none!important;z-index:2147483500!important}
+body.study-note-section-open > .relative.z-10 > header > div{display:block!important;width:0!important;height:0!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+body.study-note-section-open > .relative.z-10 > header > div > div{display:none!important}
+body.study-note-section-open > .relative.z-10 > header > div > div:first-child{display:block!important;width:0!important;height:0!important;overflow:visible!important}
+body.study-note-section-open > .relative.z-10 > header > div > div:first-child > *:not(#sidebar-toggle-btn){display:none!important}
+body.study-note-section-open #sidebar-toggle-btn{pointer-events:auto!important;background:var(--ui-surface)!important;border:1px solid var(--ui-line)!important;box-shadow:none!important}
+body.study-note-app-open > .relative.z-10{min-height:100dvh!important}
+/* desktop: keep the notes list beside the fixed sidebar instead of under it */
+@media (min-width:768px){
+  html:not(.nw-logged-out) body.study-note-section-open:not(.study-note-app-open) #view-notes{left:var(--ui-side)!important;width:auto!important;right:0!important}
+  body.study-note-section-open:not(.study-note-app-open) #sidebar-toggle-btn{display:none!important}
+}
+@media (min-width:768px){
+  html:not(.nw-logged-out) body.study-note-section-open:not(.study-note-app-open) #view-notes{padding-left:24px!important;padding-right:24px!important}
+}
+
+/* ---------- Class chat on phones ----------
+   v53 pins html/body to the visual viewport with overflow:hidden but its wrapper rules
+   target the old `.min-h-screen` class, so the wrapper kept growing with the messages and
+   the input box ended up below the screen with no way to scroll to it. */
+@media (max-width:767px){
+  html.nw-chat-active body > .relative.z-10.flex.flex-col{height:var(--nw-vv-height,100dvh)!important;min-height:var(--nw-vv-height,100dvh)!important;max-height:var(--nw-vv-height,100dvh)!important;overflow:hidden!important;flex:1 1 auto!important}
+  html.nw-chat-active body > .relative.z-10.flex.flex-col > header{flex:0 0 auto!important}
+  html.nw-chat-active body > .relative.z-10.flex.flex-col > .flex-1.max-w-7xl{flex:1 1 auto!important;min-height:0!important;height:auto!important;overflow:hidden!important;padding-top:.5rem!important;padding-bottom:max(.5rem,var(--nw-safe-bottom,0px))!important}
+  html.nw-chat-active body > footer{display:none!important}
+}
+
+/* ---------- Gradient panels with content (modal headers, banners) ----------
+   Flattening every gradient to solid ink made their light text unreadable. Panels that
+   contain elements become plain surfaces; empty gradient elements (progress fills) stay ink. */
+div[class*="bg-gradient-to"]:has(*){background-color:var(--ui-surface)!important;color:var(--ui-ink)!important;border-bottom:1px solid var(--ui-line)}
+div[class*="bg-gradient-to"]:has(*) :is(.text-white,[class*="text-white/"],[class*="text-blue-1"],[class*="text-blue-2"],[class*="text-indigo-1"],[class*="text-sky-1"],[class*="text-violet-1"],[class*="text-purple-1"]){color:var(--ui-ink)!important}
+div[class*="bg-gradient-to"]:has(*) p:is(.text-white,[class*="text-white/"],[class*="text-blue-1"],[class*="text-blue-2"],[class*="text-indigo-1"]){color:var(--ui-ink-2)!important}
+div[class*="bg-gradient-to"]:has(*) :is([class*="bg-white/1"],[class*="bg-white/2"],[class*="bg-white/3"]){background-color:var(--ui-sunken)!important}
+#view-home > div:first-child{border-bottom:0!important}
+
+/* ---------- Dark mode contrast for primary controls ----------
+   blue/indigo/... map to near-black, which disappears on dark surfaces. */
+.dark button:is([class~="bg-blue-500"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-indigo-500"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-violet-500"],[class~="bg-violet-600"],[class~="bg-violet-700"],[class~="bg-purple-500"],[class~="bg-purple-600"],[class~="bg-purple-700"],[class~="bg-sky-500"],[class~="bg-sky-600"],[class~="bg-sky-700"],[class~="bg-cyan-500"],[class~="bg-cyan-600"],[class~="bg-cyan-700"]){
+  background-color:var(--ui-accent)!important;color:var(--ui-on-accent)!important}
+.dark input.peer:checked + div{background-color:var(--ui-accent)!important}
+.dark input.peer:checked + div::after{background-color:var(--ui-on-accent)!important;border-color:var(--ui-on-accent)!important}
+
+/* ---------- Note editor on desktop ----------
+   A stray `</section></main></div>` in the markup leaves #study-note-editor-shell outside
+   #view-notes, so on desktop the full-screen notes list covered the editor: new or existing
+   notes could not be edited. While the (non app-mode) editor is open, drop the list layer and
+   show the editor beside the sidebar. Phones use app mode and are unaffected. */
+@media (min-width:768px){
+  body.study-note-section-open:has(#study-note-editor-shell:not(.hidden):not(.note-app-mode)) #view-notes{display:none!important}
+  html:not(.nw-logged-out) body.study-note-section-open:has(#study-note-editor-shell:not(.hidden):not(.note-app-mode)){padding-left:var(--ui-side)!important}
+  body.study-note-section-open #study-note-editor-shell:not(.hidden):not(.note-app-mode){margin:24px auto!important;width:calc(100% - 48px)!important}
+}
+/* text editors show their own caret; the global focus ring boxed the whole note body */
+[contenteditable="true"]:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:none!important}
+@media (min-width:768px){
+  /* the grid fills the screen height and stretched a single card to ~550px */
+  #study-note-gallery-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important;align-content:start!important;grid-auto-rows:minmax(150px,auto)!important}
+}
+
+/* ---------- Toasts: plain dark pill, no gradient/emoji; red mark for errors ---------- */
+#toast-container > div > div{background:var(--ui-ink)!important;color:var(--ui-bg)!important;box-shadow:0 8px 24px rgba(0,0,0,.18)!important;border:0!important;border-radius:12px!important;padding:12px 40px 12px 16px!important}
+#toast-container > div > div > span:first-child{display:none!important}
+#toast-container > div > div > p{color:var(--ui-bg)!important;font-weight:600!important;text-shadow:none!important;filter:none!important}
+#toast-container > div > div[style*="#e11d48"]{box-shadow:inset 4px 0 0 #e5484d,0 8px 24px rgba(0,0,0,.18)!important}
+#toast-container .toast-close{top:50%!important;right:10px!important;transform:translateY(-50%)!important;background:transparent!important;color:var(--ui-ink-3)!important;border:0!important;box-shadow:none!important}
+#toast-container .toast-bar{background:var(--ui-ink-3)!important;opacity:.5}
+@media (max-width:767px){
+  html:not(.nw-logged-out) body:not(.study-note-app-open):not(.study-note-section-open) #toast-container{bottom:calc(var(--ui-tab) + 12px + env(safe-area-inset-bottom))!important}
+}
+#nw-samsung-error-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#nw-samsung-error-overlay [data-error-card]{border-radius:16px!important}
+.dark #nw-samsung-error-overlay [data-error-card]{background:var(--ui-surface)!important;color:var(--ui-ink)!important}

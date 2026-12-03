@@ -170,9 +170,9 @@ html:not(.nw-logged-out) body:not(.study-note-section-open) > footer{
   margin-bottom:0!important;
   padding-bottom:max(8px, env(safe-area-inset-bottom, 0px))!important;
 }
-html:not(.nw-logged-out) body:not(.study-note-section-open) > footer ~ *{
-  display:none!important;
-}
+/* V82: the former `footer ~ * {display:none}` rule hid every modal and the toast
+   container (they live after <footer> in the DOM), so settings, logout, post
+   writing, problem solving etc. never opened. Removed. */
 html:not(.nw-logged-out) body:not(.study-note-section-open)
 #main-screen > section[id^="view-"]:not(.hidden){
   padding-bottom:0!important;
