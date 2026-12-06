@@ -118,54 +118,95 @@
     }
   }
 
-  /* ---------- 3) Strip decorative leading emoji ---------- */
-  var EMOJI;
+  /* ---------- 3) Remove emoji from the interface ----------
+     Every emoji in UI text, placeholders and tooltips is removed. Ticks, crosses and rating
+     stars become plain text marks so their meaning survives. Left alone: what people wrote
+     (chat, posts, comments, notes, feeds), editable fields, and controls whose only content
+     is an emoji (mood / reaction pickers), which would otherwise turn into empty buttons. */
+  var EMOJI_ALL, EMOJI_ONLY;
   try {
-    EMOJI = new RegExp('^[\\s\\u00A0]*(?:(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\uFE0E|\\p{Emoji_Modifier}|\\u200D\\p{Extended_Pictographic})*[\\s\\u00A0]*)+', 'u');
-  } catch (e) { EMOJI = null; }
-  var STRIP_SEL = 'h1,h2,h3,button,label,summary,th,p.text-center,[role="tab"],#main-sidebar span.truncate,.v66-home-focus-btn strong,.v66-home-focus-head b';
-  var SKIP_SEL = '[contenteditable="true"],#chat-messages-container,.study-note-paper,#study-note-paper,iframe,textarea,.ui-tabbar';
-  /* emoji that carry state (locked, done, warning, rank...) are content, not decoration */
-  var KEEP = /[\u{1F512}\u{1F513}\u2705\u274C\u26A0\u2B50\u2605\u2714\u2713\u2717\u{1F947}\u{1F948}\u{1F949}\u{1F534}\u{1F7E2}\u{1F7E1}]/u;
+    var SEQ = '(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|[#*0-9]\\uFE0F?\\u20E3)(?:\\uFE0F|\\uFE0E|\\p{Emoji_Modifier}|\\u200D(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}))*';
+    EMOJI_ALL = new RegExp(SEQ, 'gu');
+    EMOJI_ONLY = new RegExp('^[\\s\\u00A0]*(?:' + SEQ + '[\\s\\u00A0]*)+$', 'u');
+  } catch (e) { EMOJI_ALL = null; }
+  var MARKS = [
+    [/(?:\u2705|\u2714\uFE0F?|\u2611\uFE0F?)/g, '\u2713'],
+    [/(?:\u274C|\u274E|\u2716\uFE0F?)/g, '\u2717'],
+    [/(?:\u2B50|\u{1F31F}|\u2605\uFE0F?)/gu, '\uE000']      /* rating star, restored in clean() */
+  ];
+  var SKIP_SEL = '[contenteditable="true"],textarea,input,script,style,iframe,svg,.ui-tabbar,' +
+    '#chat-messages-container,#ai-chat-messages-container,#group-chat-box,#detail-modal-content-box,' +
+    '#detail-comments-container,#board-feed,#qa-feed,#feedback-feed,#appeal-feed,#notice-feed,' +
+    '#newsroom-feed,#ff-feed-list,#capsule-list,#study-note-gallery-grid,#study-note-list,' +
+    '#study-note-paper,.study-note-paper,#resources-feed';
+  var CONTROL_SEL = 'button,a,label,option,select,[data-onclick],[role="button"],[role="tab"]';
 
-  function firstText(el){
-    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-    var n;
-    while ((n = w.nextNode())) { if (n.nodeValue && n.nodeValue.trim()) { return n; } }
-    return null;
+  function clean(v){
+    v = v.replace(/(\d)[\s\u00A0]?\u{1FA99}/gu, '$1코인');   /* "+30🪙" -> "+30코인" */
+    v = v.replace(/코인를/g, '코인을').replace(/코인가/g, '코인이').replace(/코인는/g, '코인은').replace(/코인로/g, '코인으로').replace(/코인와/g, '코인과');
+    v = v.replace(/^([\s\u00A0]*)(?:\u2B50|\u{1F31F})\uFE0F?[\s\u00A0]+(?=[^\s\u2B50\u2605\d])/u, '$1');   /* a star used as a label icon */
+    for (var i = 0; i < MARKS.length; i++) { v = v.replace(MARKS[i][0], MARKS[i][1]); }
+    v = v.replace(/\u00A9/g, '\uE001').replace(/\u00AE/g, '\uE002').replace(/\u2122/g, '\uE003');   /* (c) (R) TM are text, not emoji */
+    return v.replace(EMOJI_ALL, '').replace(/\uE000/g, '\u2605').replace(/\uE001/g, '\u00A9').replace(/\uE002/g, '\u00AE').replace(/\uE003/g, '\u2122');
   }
 
-  function strip(el){
-    if (!EMOJI || !el || el.nodeType !== 1) { return; }
-    if (el.closest(SKIP_SEL)) { return; }
-    var t = firstText(el);
-    if (!t) { return; }
-    var v = t.nodeValue, m = EMOJI.exec(v);
-    if (!m || KEEP.test(m[0])) { return; }
-    var nv = v.slice(m[0].length);
-    var rest = el.textContent.replace(v, '').trim();
-    if (!nv.trim() && !rest) { return; } /* emoji-only control: keep */
-    t.nodeValue = nv;
+
+  function stripText(node){
+    var v = node.nodeValue;
+    if (!v || !EMOJI_ALL) { return; }
+    EMOJI_ALL.lastIndex = 0;
+    if (!EMOJI_ALL.test(v)) { return; }
+    var el = node.parentElement;
+    if (!el || (el.closest(SKIP_SEL) && !el.closest('[class*="empty"]'))) { return; }   /* empty states are UI */
+    if (EMOJI_ONLY.test(v)) {
+      var rest = el.textContent.replace(v, '').trim();
+      var control = el.closest(CONTROL_SEL);
+      if (!rest && control && !control.textContent.replace(v, '').trim()) { return; } /* emoji-only control */
+      if (!rest && !el.firstElementChild && !el.closest(CONTROL_SEL)) { el.setAttribute('data-ui-empty', ''); }
+    } else if (el.hasAttribute('data-ui-empty')) { el.removeAttribute('data-ui-empty'); }
+    var opt = el.closest('option');
+    if (opt && !opt.hasAttribute('value')) { opt.setAttribute('value', opt.value); } /* keep option values stable */
+    var nv = clean(v);
+    if (/^\s/.test(v) === false) { nv = nv.replace(/^[\s ]+/, ''); }
+    nv = nv.replace(/ {2,}/g, ' ');
+    if (nv !== v) { node.nodeValue = nv; }
+  }
+
+  function stripAttrs(el){
+    var names = ['placeholder', 'title', 'aria-label', 'data-placeholder'];
+    for (var i = 0; i < names.length; i++) {
+      var a = el.getAttribute(names[i]);
+      if (!a) { continue; }
+      EMOJI_ALL.lastIndex = 0;
+      if (EMOJI_ALL.test(a)) { el.setAttribute(names[i], clean(a).replace(/^[\s ]+/, '').replace(/ {2,}/g, ' ')); }
+    }
   }
 
   function scan(root){
-    if (!root || root.nodeType !== 1) { return; }
-    if (root.matches && root.matches(STRIP_SEL)) { strip(root); }
-    var list = root.querySelectorAll ? root.querySelectorAll(STRIP_SEL) : [];
-    for (var i = 0; i < list.length; i++) { strip(list[i]); }
-    var p = root.parentElement;
-    if (p && p.closest) { var host = p.closest(STRIP_SEL); if (host) { strip(host); } }
+    if (!EMOJI_ALL || !root) { return; }
+    if (root.nodeType === 3) { stripText(root); return; }
+    if (root.nodeType !== 1) { return; }
+    stripAttrs(root);
+    var els = root.querySelectorAll('[placeholder],[title],[aria-label],[data-placeholder]');
+    for (var k = 0; k < els.length; k++) { stripAttrs(els[k]); }
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var n, list = [];
+    while ((n = w.nextNode())) { list.push(n); }
+    for (var i = 0; i < list.length; i++) { stripText(list[i]); }
   }
 
   var queue = [], scheduled = false;
   function flush(){
     scheduled = false;
     var q = queue; queue = [];
-    for (var i = 0; i < q.length; i++) { scan(q[i]); }
+    for (var i = 0; i < q.length; i++) {
+      scan(q[i]);
+      var g = q[i].nodeType === 3 ? q[i].parentElement : q[i];
+      if (g) { queueGuard(g); }
+    }
   }
   function enqueue(node){
-    if (node.nodeType === 3) { node = node.parentElement; }
-    if (!node || node.nodeType !== 1) { return; }
+    if (!node || (node.nodeType !== 1 && node.nodeType !== 3)) { return; }
     queue.push(node);
     if (!scheduled) { scheduled = true; (window.requestAnimationFrame || setTimeout)(flush); }
   }
@@ -192,20 +233,146 @@
     window.showStudyNoteEditor = wrapped;
   }
 
+  /* ---------- 5) Notes are light-only ----------
+     The notes screens were built with hard-coded white surfaces, so in dark mode they came
+     out half dark (black menu button and search box, dark panes next to white paper).
+     While notes are open the page drops the `dark` class and puts it back on the way out.
+     The saved preference is never touched: the sound toggle, which saves the theme by reading
+     that class, sees the real value. */
+  var notesLight = false, lastGuardView = null;
+  function inNotes(){
+    var b = document.body;
+    return b.classList.contains('study-note-section-open') || b.classList.contains('study-note-app-open');
+  }
+  function wantDark(){
+    var s = window.userSettings;
+    if (s && typeof s.dark_mode === 'boolean') { return s.dark_mode; }
+    var t = document.getElementById('dark-mode-toggle');
+    return t ? !!t.checked : true;
+  }
+  function syncNotesTheme(){
+    var h = document.documentElement;
+    if (inNotes()) {
+      if (h.classList.contains('dark')) { notesLight = true; h.classList.remove('dark'); }
+    } else if (notesLight) {
+      notesLight = false;
+      if (wantDark()) { h.classList.add('dark'); }
+    }
+  }
+  function patchSoundToggle(){
+    var orig = window.toggleSoundSetting;
+    if (typeof orig !== 'function' || orig.__ui) { return; }
+    var wrapped = function(){
+      var h = document.documentElement, restore = notesLight && !h.classList.contains('dark');
+      if (restore) { h.classList.add('dark'); }
+      try { return orig.apply(this, arguments); } finally { if (restore) { h.classList.remove('dark'); } }
+    };
+    wrapped.__ui = true;
+    window.toggleSoundSetting = wrapped;
+  }
+  var origToggleDark = null;
+  function patchDarkToggle(){
+    var orig = window.toggleDarkMode;
+    if (typeof orig !== 'function' || orig.__ui) { return; }
+    var wrapped = function(isDark){
+      /* switching theme inside notes: remember the choice, keep the notes light */
+      var r = orig.apply(this, arguments);
+      if (inNotes()) {
+        if (!window.userSettings) { window.userSettings = {}; }
+        window.userSettings.dark_mode = !!isDark;
+        notesLight = !!isDark;
+        document.documentElement.classList.remove('dark');
+      }
+      return r;
+    };
+    wrapped.__ui = true;
+    window.toggleDarkMode = wrapped;
+  }
+
+  /* ---------- 6) Contrast guard ----------
+     Old screens hard-code text and background colours (inline styles, `text-blue-600` with no
+     dark variant, light cards in dark mode...). After each render, any text or icon that is
+     practically invisible against what is behind it gets a readable colour. */
+  function parseRGB(c){
+    var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) { return null; }
+    var a = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+    return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 };
+  }
+  function lum(c){
+    var f = function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function bgBehind(el){
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none' && cs.backgroundImage.indexOf('url(') < 0) { return null; }
+      var c = parseRGB(cs.backgroundColor);
+      if (c && c.a > 0.6) { return c; }
+    }
+    return parseRGB(getComputedStyle(document.body).backgroundColor);
+  }
+  function guardEl(el){
+    if (!el || el.nodeType !== 1 || el.closest('iframe,svg defs,#ui-tabbar')) { return; }
+    if (el.hasAttribute('data-ui-ink')) { el.style.removeProperty('color'); el.removeAttribute('data-ui-ink'); }
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) { return; }
+    var fg = parseRGB(getComputedStyle(el).color);
+    if (!fg || fg.a < 0.3) { return; }
+    var bg = bgBehind(el);
+    if (!bg) { return; }
+    var a = lum(fg), b = lum(bg);
+    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 1.8) { return; }
+    el.style.setProperty('color', b > 0.4 ? '#191919' : '#ededec', 'important');
+    el.setAttribute('data-ui-ink', '');
+  }
+  function guard(root){
+    if (!root || root.nodeType !== 1) { return; }
+    var els = [], seen = new Set();
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode()) && els.length < 4000) {
+      var p = n.parentElement;
+      if (p && n.nodeValue.trim() && !seen.has(p)) { seen.add(p); els.push(p); }
+    }
+    var icons = root.querySelectorAll('svg.lucide, i[data-lucide], input, textarea');
+    for (var i = 0; i < icons.length && els.length < 4500; i++) { els.push(icons[i]); }
+    for (var k = 0; k < els.length; k++) { guardEl(els[k]); }
+  }
+  var guardTimer = null, guardRoots = [];
+  function queueGuard(root){
+    guardRoots.push(root);
+    if (guardTimer) { return; }
+    guardTimer = setTimeout(function(){
+      guardTimer = null;
+      var roots = guardRoots; guardRoots = [];
+      for (var i = 0; i < roots.length; i++) { if (roots[i].isConnected) { guard(roots[i]); } }
+    }, 120);
+  }
+
   function boot(){
     patchNoteEditorScroll();
+    patchSoundToggle(); patchDarkToggle(); syncNotesTheme();
+    try {
+      new MutationObserver(function(){ syncNotesTheme(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(function(){ syncNotesTheme(); queueGuard(document.body); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
     ensureSidebar();
     ensureTabbar();
     scan(document.body);
     try {
       new MutationObserver(function(muts){
         for (var i = 0; i < muts.length; i++) {
-          var added = muts[i].addedNodes;
+          var m = muts[i];
+          if (m.type === 'characterData') { enqueue(m.target); continue; }
+          var added = m.addedNodes;
           for (var j = 0; j < added.length; j++) { enqueue(added[j]); }
         }
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
-    setInterval(function(){ patchNoteEditorScroll(); ensureSidebar(); syncTabs(false); }, 600);
+    setInterval(function(){
+      patchNoteEditorScroll(); patchSoundToggle(); patchDarkToggle(); ensureSidebar();
+      if (window.currentViewName !== lastGuardView) { lastGuardView = window.currentViewName; queueGuard(document.body); }
+      syncTabs(false);
+    }, 600);
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot, { once: true }); }
