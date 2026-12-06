@@ -53,7 +53,7 @@ body{color:var(--ui-ink);font-size:14px;letter-spacing:-.01em;-webkit-font-smoot
 #main-screen h3{letter-spacing:-.015em}
 
 /* ---------- Surfaces ---------- */
-main [class*="bg-white/"],#main-sidebar [class*="bg-white/"],footer [class*="bg-white/"],
+main :is([class*="bg-white/7"],[class*="bg-white/8"],[class*="bg-white/9"]),#main-sidebar [class*="bg-white/9"],footer [class*="bg-white/"],
 .fixed [class*="bg-white/9"]{background-color:var(--ui-surface)!important}
 .dark main [class*="dark:bg-slate-900"],.dark .fixed [class*="dark:bg-slate-900"]{background-color:var(--ui-surface)!important}
 main [class*="border-white"],footer [class*="border-white"],.fixed [class*="border-white"]{border-color:var(--ui-line)!important}
@@ -274,3 +274,10 @@ div[class*="bg-gradient-to"]:has(*) :is([class*="bg-white/1"],[class*="bg-white/
 #nw-samsung-error-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #nw-samsung-error-overlay [data-error-card]{border-radius:16px!important}
 .dark #nw-samsung-error-overlay [data-error-card]{background:var(--ui-surface)!important;color:var(--ui-ink)!important}
+
+/* ---------- Contrast fixes found by a colour audit of every screen ---------- */
+/* dark mode: accent text without a dark: variant mapped to near-black */
+.dark :is([class~="text-blue-500"],[class~="text-blue-600"],[class~="text-blue-700"],[class~="text-blue-800"],[class~="text-blue-900"],[class~="text-indigo-500"],[class~="text-indigo-600"],[class~="text-indigo-700"],[class~="text-indigo-800"],[class~="text-indigo-900"],[class~="text-violet-500"],[class~="text-violet-600"],[class~="text-violet-700"],[class~="text-violet-800"],[class~="text-violet-900"],[class~="text-purple-500"],[class~="text-purple-600"],[class~="text-purple-700"],[class~="text-purple-800"],[class~="text-purple-900"],[class~="text-sky-500"],[class~="text-sky-600"],[class~="text-sky-700"],[class~="text-sky-800"],[class~="text-sky-900"],[class~="text-cyan-500"],[class~="text-cyan-600"],[class~="text-cyan-700"],[class~="text-cyan-800"],[class~="text-cyan-900"]):not([class*="dark:text-"]){color:var(--ui-ink)!important}
+/* light mode: pale amber/yellow numbers on white */
+html:not(.dark) :is([class~="text-amber-400"],[class~="text-amber-500"],[class~="text-yellow-400"],[class~="text-yellow-500"]){color:#b45309!important}
+html:not(.dark) [style*="color:#f59e0b"],html:not(.dark) [style*="color: #f59e0b"]{color:#b45309!important}

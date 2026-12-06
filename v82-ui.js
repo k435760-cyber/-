@@ -199,7 +199,11 @@
   function flush(){
     scheduled = false;
     var q = queue; queue = [];
-    for (var i = 0; i < q.length; i++) { scan(q[i]); }
+    for (var i = 0; i < q.length; i++) {
+      scan(q[i]);
+      var g = q[i].nodeType === 3 ? q[i].parentElement : q[i];
+      if (g) { queueGuard(g); }
+    }
   }
   function enqueue(node){
     if (!node || (node.nodeType !== 1 && node.nodeType !== 3)) { return; }
@@ -229,8 +233,128 @@
     window.showStudyNoteEditor = wrapped;
   }
 
+  /* ---------- 5) Notes are light-only ----------
+     The notes screens were built with hard-coded white surfaces, so in dark mode they came
+     out half dark (black menu button and search box, dark panes next to white paper).
+     While notes are open the page drops the `dark` class and puts it back on the way out.
+     The saved preference is never touched: the sound toggle, which saves the theme by reading
+     that class, sees the real value. */
+  var notesLight = false, lastGuardView = null;
+  function inNotes(){
+    var b = document.body;
+    return b.classList.contains('study-note-section-open') || b.classList.contains('study-note-app-open');
+  }
+  function wantDark(){
+    var s = window.userSettings;
+    if (s && typeof s.dark_mode === 'boolean') { return s.dark_mode; }
+    var t = document.getElementById('dark-mode-toggle');
+    return t ? !!t.checked : true;
+  }
+  function syncNotesTheme(){
+    var h = document.documentElement;
+    if (inNotes()) {
+      if (h.classList.contains('dark')) { notesLight = true; h.classList.remove('dark'); }
+    } else if (notesLight) {
+      notesLight = false;
+      if (wantDark()) { h.classList.add('dark'); }
+    }
+  }
+  function patchSoundToggle(){
+    var orig = window.toggleSoundSetting;
+    if (typeof orig !== 'function' || orig.__ui) { return; }
+    var wrapped = function(){
+      var h = document.documentElement, restore = notesLight && !h.classList.contains('dark');
+      if (restore) { h.classList.add('dark'); }
+      try { return orig.apply(this, arguments); } finally { if (restore) { h.classList.remove('dark'); } }
+    };
+    wrapped.__ui = true;
+    window.toggleSoundSetting = wrapped;
+  }
+  var origToggleDark = null;
+  function patchDarkToggle(){
+    var orig = window.toggleDarkMode;
+    if (typeof orig !== 'function' || orig.__ui) { return; }
+    var wrapped = function(isDark){
+      /* switching theme inside notes: remember the choice, keep the notes light */
+      var r = orig.apply(this, arguments);
+      if (inNotes()) {
+        if (!window.userSettings) { window.userSettings = {}; }
+        window.userSettings.dark_mode = !!isDark;
+        notesLight = !!isDark;
+        document.documentElement.classList.remove('dark');
+      }
+      return r;
+    };
+    wrapped.__ui = true;
+    window.toggleDarkMode = wrapped;
+  }
+
+  /* ---------- 6) Contrast guard ----------
+     Old screens hard-code text and background colours (inline styles, `text-blue-600` with no
+     dark variant, light cards in dark mode...). After each render, any text or icon that is
+     practically invisible against what is behind it gets a readable colour. */
+  function parseRGB(c){
+    var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) { return null; }
+    var a = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+    return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 };
+  }
+  function lum(c){
+    var f = function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function bgBehind(el){
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none' && cs.backgroundImage.indexOf('url(') < 0) { return null; }
+      var c = parseRGB(cs.backgroundColor);
+      if (c && c.a > 0.6) { return c; }
+    }
+    return parseRGB(getComputedStyle(document.body).backgroundColor);
+  }
+  function guardEl(el){
+    if (!el || el.nodeType !== 1 || el.closest('iframe,svg defs,#ui-tabbar')) { return; }
+    if (el.hasAttribute('data-ui-ink')) { el.style.removeProperty('color'); el.removeAttribute('data-ui-ink'); }
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) { return; }
+    var fg = parseRGB(getComputedStyle(el).color);
+    if (!fg || fg.a < 0.3) { return; }
+    var bg = bgBehind(el);
+    if (!bg) { return; }
+    var a = lum(fg), b = lum(bg);
+    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 1.8) { return; }
+    el.style.setProperty('color', b > 0.4 ? '#191919' : '#ededec', 'important');
+    el.setAttribute('data-ui-ink', '');
+  }
+  function guard(root){
+    if (!root || root.nodeType !== 1) { return; }
+    var els = [], seen = new Set();
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode()) && els.length < 4000) {
+      var p = n.parentElement;
+      if (p && n.nodeValue.trim() && !seen.has(p)) { seen.add(p); els.push(p); }
+    }
+    var icons = root.querySelectorAll('svg.lucide, i[data-lucide], input, textarea');
+    for (var i = 0; i < icons.length && els.length < 4500; i++) { els.push(icons[i]); }
+    for (var k = 0; k < els.length; k++) { guardEl(els[k]); }
+  }
+  var guardTimer = null, guardRoots = [];
+  function queueGuard(root){
+    guardRoots.push(root);
+    if (guardTimer) { return; }
+    guardTimer = setTimeout(function(){
+      guardTimer = null;
+      var roots = guardRoots; guardRoots = [];
+      for (var i = 0; i < roots.length; i++) { if (roots[i].isConnected) { guard(roots[i]); } }
+    }, 120);
+  }
+
   function boot(){
     patchNoteEditorScroll();
+    patchSoundToggle(); patchDarkToggle(); syncNotesTheme();
+    try {
+      new MutationObserver(function(){ syncNotesTheme(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(function(){ syncNotesTheme(); queueGuard(document.body); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
     ensureSidebar();
     ensureTabbar();
     scan(document.body);
@@ -244,7 +368,11 @@
         }
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
-    setInterval(function(){ patchNoteEditorScroll(); ensureSidebar(); syncTabs(false); }, 600);
+    setInterval(function(){
+      patchNoteEditorScroll(); patchSoundToggle(); patchDarkToggle(); ensureSidebar();
+      if (window.currentViewName !== lastGuardView) { lastGuardView = window.currentViewName; queueGuard(document.body); }
+      syncTabs(false);
+    }, 600);
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot, { once: true }); }
